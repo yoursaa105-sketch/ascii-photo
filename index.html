@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo to Living Code</title>
+<style>
+  body{margin:0;background:#000;color:#fff;font-family:sans-serif;text-align:center}
+  .bar{padding:10px;background:#111}
+  canvas{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+<div class="bar">
+  <input type="file" id="f" accept="image/*">
+  Size <input type="range" id="s" min="60" max="260" value="140">
+  <label><input type="checkbox" id="c" checked> Color</label>
+  <label><input type="checkbox" id="a" checked> Live</label>
+</div>
+<canvas id="cv"></canvas>
+
+<script>
+const RAMP = " .-+*!?7800";
+const NOISE = "0123456789?!+-*=";
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const f = document.getElementById("f"), s = document.getElementById("s");
+const c = document.getElementById("c"), a = document.getElementById("a");
+let img = null, data = null, cols = 0, rows = 0, last = 0;
+const FS = 8;
+
+function prepare() {
+  if (!img) return;
+  cols = +s.value;
+  rows = Math.round(cols * img.height / img.width * 0.55);
+  const t = document.createElement("canvas");
+  t.width = cols; t.height = rows;
+  const tc = t.getContext("2d");
+  tc.drawImage(img, 0, 0, cols, rows);
+  data = tc.getImageData(0, 0, cols, rows).data;
+  cv.width = cols * FS * 0.62;
+  cv.height = rows * FS;
+}
+
+function draw() {
+  if (!data) return;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.font = FS + "px monospace";
+  ctx.textBaseline = "top";
+  const live = a.checked, color = c.checked;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const i = (y * cols + x) * 4;
+      const r = data[i], g = data[i+1], b = data[i+2];
+      const br = (0.299*r + 0.587*g + 0.114*b) / 255;
+      let ch = RAMP[Math.floor(br * (RAMP.length - 1))];
+      if (live && Math.random() < 0.04) {
+        ch = NOISE[Math.floor(Math.random() * NOISE.length)];
+      }
+      ctx.fillStyle = color
+        ? `rgb(${Math.min(255, r*1.3)},${Math.min(255, g*1.3)},${Math.min(255, b*1.3)})`
+        : `rgb(${br*255},${br*255},${br*255})`;
+      ctx.fillText(ch, x * FS * 0.62, y * FS);
+    }
+  }
+}
+
+function loop(t) {
+  if (a.checked && t - last > 80) { draw(); last = t; }
+  requestAnimationFrame(loop);
+}
+
+f.onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const im = new Image();
+  im.onload = () => { img = im; prepare(); draw(); };
+  im.src = URL.createObjectURL(file);
+};
+s.oninput = () => { prepare(); draw(); };
+c.onchange = draw;
+a.onchange = draw;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
